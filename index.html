@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ID Cycler Mobile</title>
+  <style>
+    :root{
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --accent: #0d6efd;
+      --accent-2: #052c65;
+      --success: #16a34a;
+    }
+    body{
+      font-family: system-ui, sans-serif;
+      margin:0;
+      padding:12px;
+      background:var(--bg);
+      color:#111827;
+      display:flex;
+      flex-direction:column;
+      min-height:100vh;
+    }
+    .card{
+      background:var(--card);
+      border-radius:12px;
+      padding:16px;
+      box-shadow:0 4px 12px rgba(15,23,42,0.06);
+    }
+    h1{font-size:16px;margin:0 0 8px 0;text-align:center}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+    .btn{
+      flex:1;min-width:120px;padding:12px;border-radius:8px;border:0;font-weight:600;cursor:pointer;text-align:center
+    }
+    .btn-primary{background:var(--accent);color:white;font-size:16px}
+    .btn-ghost{background:#f1f5f9;color:var(--accent-2);font-size:14px}
+    .display{margin:14px 0;text-align:center}
+    .id-value{background:#f9fafb;padding:14px;border-radius:8px;font-weight:700;font-size:16px;word-break:break-all}
+    .meta{text-align:center;color:var(--muted);font-size:13px;margin-top:6px}
+    .select-group{text-align:center;margin-bottom:12px}
+    select{padding:6px 8px;border-radius:6px;border:1px solid #d1d5db}
+    .toast{
+      position:fixed;left:50%;transform:translateX(-50%);bottom:80px;background:var(--success);color:white;padding:8px 14px;border-radius:8px;display:none
+    }
+    table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:6px;border-bottom:1px solid #e5e7eb;text-align:left}
+    tr.row-click{cursor:pointer}
+    tr.row-click:hover{background:#f1f5f9}
+    .bottom-fixed{
+      margin-top:auto;
+      position:sticky;
+      bottom:100px;
+      background:var(--bg);
+      padding:12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>ID Cycler Mobile</h1>
+
+    <div class="select-group">
+      <label for="groupSelect">Pilih Grup:</label>
+      <select id="groupSelect">
+        <option value="gacor">ID Gacor</option>
+        <option value="rungkad">ID Rungkad</option>
+      </select>
+    </div>
+
+    <div class="display">
+      <div class="id-value" id="idValue">-</div>
+    </div>
+
+    <div class="controls">
+      <button id="prevBtn" class="btn btn-ghost">Sebelumnya</button>
+      <button id="nextBtn" class="btn btn-ghost">Selanjutnya</button>
+    </div>
+
+    <div class="controls">
+      <button id="viewAllBtn" class="btn btn-ghost">Lihat Semua</button>
+      <button id="resetBtn" class="btn btn-ghost">Reset</button>
+    </div>
+
+    <div class="meta" id="progress">0 / 0</div>
+
+    <div id="viewAll" style="display:none;margin-top:12px;max-height:240px;overflow:auto">
+      <table>
+        <thead><tr><th>No</th><th>ID</th></tr></thead>
+        <tbody id="idsTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tombol salin dipindahkan ke bagian bawah -->
+  <div class="bottom-fixed">
+    <button id="copyBtn" class="btn btn-primary" style="width:100%">Salin & Lanjut</button>
+  </div>
+
+  <div class="toast" id="toast">Tersalin!</div>
+
+  <script>
+    // Data ID
+    const idsGacor = [
+      "201103024","383540274","322661543",
+      "240595336","230128641","207373746",
+      "205921567","231748632","225835211",
+      "237387327","379692443","331936172",
+      "195406802","239362502","226372455",
+      "192512835","277303758","159764721",
+      "261513950","450973904","147771877",
+      "219337630","164487971","166376576",
+      "242951134","519230376","229686152",
+      "166194271","314915397","362957873",
+      "317113638","134771921","207556675",
+      "482474309","373683108","377076693",
+      "229067692","518733030","236655018",
+      "220345643","523469334","164269454",
+      "295369476","524776695","200526244",
+      "309560451","483623517","422105369",
+      "296272852","485105458","245892851",
+      "552666299","26871199","487570376",
+      "231664732","156890771","233188109",
+      "467600551","479751299","312756934",
+      "560115858","611599109"
+    ];
+
+    const idsRungkad = [
+      "289563933","289550556","290286947","290301598","290337561",
+      "384310950","395582862","397884381","424644514","427067818",
+      "428055081","432031956","149948083"
+    ];
+
+    let ids = idsGacor;
+    let index = 0;
+
+    const idValue = document.getElementById('idValue');
+    const progress = document.getElementById('progress');
+    const toast = document.getElementById('toast');
+    const idsTable = document.getElementById('idsTable');
+
+    function render(){
+      if(ids.length === 0) return;
+      idValue.textContent = ids[index];
+      progress.textContent = `${index+1} / ${ids.length}`;
+    }
+
+    function showToast(text){
+      toast.textContent = text;
+      toast.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(()=>{toast.style.display='none'},1200);
+    }
+
+    async function copyAndNext(){
+      const txt = ids[index];
+      try{
+        await navigator.clipboard.writeText(txt);
+        showToast('Tersalin: ' + txt);
+      }catch(e){
+        alert('Gagal menyalin, salin manual: '+txt);
+      }
+      index = (index+1)%ids.length;
+      render();
+    }
+
+    function prev(){
+      index = (index-1+ids.length)%ids.length;
+      render();
+    }
+
+    function next(){
+      index = (index+1)%ids.length;
+      render();
+    }
+
+    function buildTable(){
+      idsTable.innerHTML = '';
+      ids.forEach((v,i)=>{
+        const tr = document.createElement('tr');
+        tr.className = 'row-click';
+        tr.innerHTML = `<td>${i+1}</td><td>${v}</td>`;
+        tr.onclick = ()=>{index=i;render();window.scrollTo({top:0,behavior:'smooth'});};
+        idsTable.appendChild(tr);
+      });
+    }
+
+    document.getElementById('copyBtn').onclick = copyAndNext;
+    document.getElementById('nextBtn').onclick = next;
+    document.getElementById('prevBtn').onclick = prev;
+    document.getElementById('resetBtn').onclick = ()=>{index=0;render()};
+    document.getElementById('viewAllBtn').onclick = ()=>{
+      const viewAll = document.getElementById('viewAll');
+      if(viewAll.style.display==='none'){
+        viewAll.style.display='block';
+        buildTable();
+        document.getElementById('viewAllBtn').textContent='Sembunyikan';
+      }else{
+        viewAll.style.display='none';
+        document.getElementById('viewAllBtn').textContent='Lihat Semua';
+      }
+    };
+
+    document.getElementById('groupSelect').onchange = (e)=>{
+      index=0;
+      ids = e.target.value==='gacor'?idsGacor:idsRungkad;
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
